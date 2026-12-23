@@ -33,6 +33,24 @@ class ShizukuServiceConnection extends IShizukuServiceConnection.Stub {
 
     private boolean dead = false;
 
+    /**
+     * A bind was asked for, and no service has been reported since. The service there was before,
+     * removed or replaced by that bind, may still have to exit: its death is not the end of this
+     * connection then, or the new service would have nobody left to be reported to.
+     */
+    private boolean binding = false;
+
+    /** Adds [conn], for which the server is about to be asked for the service. */
+    public synchronized void startBinding(@Nullable ServiceConnection conn) {
+        addConnection(conn);
+        binding = true;
+    }
+
+    /** The server could not be asked: no service will come. */
+    public synchronized void cancelBinding() {
+        binding = false;
+    }
+
     public synchronized void addConnection(@Nullable ServiceConnection conn) {
         if (conn != null) {
             connections.add(conn);
@@ -73,6 +91,7 @@ class ShizukuServiceConnection extends IShizukuServiceConnection.Stub {
             // A connection that was bound again after its service died: the death of this
             // service has to be reported too.
             dead = false;
+            binding = false;
         }
         MAIN_HANDLER.post(() -> {
             for (ServiceConnection conn : snapshot) {
@@ -114,6 +133,7 @@ class ShizukuServiceConnection extends IShizukuServiceConnection.Stub {
         final Set<ServiceConnection> snapshot;
         final IBinder oldBinder;
         final IBinder.DeathRecipient oldRecipient;
+        final boolean replaced;
         synchronized (this) {
             // Checked under the lock the binder is replaced under: a late death of one replaced
             // since is not the death of the one connected now.
@@ -123,14 +143,21 @@ class ShizukuServiceConnection extends IShizukuServiceConnection.Stub {
             this.binder = null;
             deathRecipient = null;
             if (dead) return;
-            dead = true;
             snapshot = new HashSet<>(connections);
-            connections.clear();
+            // Only the death of a binder: the server's own word is that the service will not come.
+            replaced = expected != null && binding;
+            if (!replaced) {
+                dead = true;
+                binding = false;
+                connections.clear();
+            }
         }
         // Out of the cache now and not after the callbacks: a bind from onServiceDisconnected, the
         // usual way to reconnect, would otherwise get this dead connection back, and the death
         // of the service it then connects would never be reported.
-        ShizukuServiceConnections.remove(this);
+        if (!replaced) {
+            ShizukuServiceConnections.remove(this);
+        }
         if (oldBinder != null && oldRecipient != null) {
             try {
                 oldBinder.unlinkToDeath(oldRecipient, 0);

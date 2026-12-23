@@ -827,11 +827,15 @@ public class Shizuku {
      */
     public static void bindUserService(@NonNull UserServiceArgs args, @NonNull ServiceConnection conn) {
         ShizukuServiceConnection connection = ShizukuServiceConnections.get(args);
-        connection.addConnection(conn);
+        connection.startBinding(conn);
+        boolean asked = false;
         try {
             requireService().addUserService(connection, args.forAdd());
+            asked = true;
         } catch (RemoteException e) {
             throw rethrowAsRuntimeException(e);
+        } finally {
+            if (!asked) connection.cancelBinding();
         }
     }
 
