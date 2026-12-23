@@ -599,16 +599,23 @@ public class Shizuku {
      * @throws IllegalStateException if called before binder is received
      */
     public static int getUid() {
-        if (serverUid != -1) return serverUid;
+        int known = serverUid;
+        if (known != -1) return known;
+        IBinder of = binder;
+        int result;
         try {
-            serverUid = requireService().getUid();
+            result = requireService().getUid();
         } catch (RemoteException e) {
             throw rethrowAsRuntimeException(e);
         } catch (SecurityException e) {
             // Shizuku pre-v11 and permission is not granted
             return -1;
         }
-        return serverUid;
+        synchronized (BINDER_LOCK) {
+            // Not kept as the answer of a server that came since.
+            if (binder == of) serverUid = result;
+        }
+        return result;
     }
 
     /**
@@ -617,16 +624,23 @@ public class Shizuku {
      * @return server version
      */
     public static int getVersion() {
-        if (serverApiVersion != -1) return serverApiVersion;
+        int known = serverApiVersion;
+        if (known != -1) return known;
+        IBinder of = binder;
+        int result;
         try {
-            serverApiVersion = requireService().getVersion();
+            result = requireService().getVersion();
         } catch (RemoteException e) {
             throw rethrowAsRuntimeException(e);
         } catch (SecurityException e) {
             // Shizuku pre-v11 and permission is not granted
             return -1;
         }
-        return serverApiVersion;
+        synchronized (BINDER_LOCK) {
+            // Not kept as the answer of a server that came since.
+            if (binder == of) serverApiVersion = result;
+        }
+        return result;
     }
 
     /**
@@ -660,16 +674,23 @@ public class Shizuku {
      * @since Added from version 6
      */
     public static String getSELinuxContext() {
-        if (serverContext != null) return serverContext;
+        String known = serverContext;
+        if (known != null) return known;
+        IBinder of = binder;
+        String result;
         try {
-            serverContext = requireService().getSELinuxContext();
+            result = requireService().getSELinuxContext();
         } catch (RemoteException e) {
             throw rethrowAsRuntimeException(e);
         } catch (SecurityException e) {
             // Shizuku pre-v11 and permission is not granted
             return null;
         }
-        return serverContext;
+        synchronized (BINDER_LOCK) {
+            // Not kept as the answer of a server that came since.
+            if (binder == of) serverContext = result;
+        }
+        return result;
     }
 
     public static class UserServiceArgs {
