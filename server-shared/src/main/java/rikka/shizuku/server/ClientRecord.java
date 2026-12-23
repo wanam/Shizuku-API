@@ -20,6 +20,9 @@ public class ClientRecord {
     public final int apiVersion;
     public volatile boolean allowed;
 
+    /** When the package was last found to be one of the uid's, in elapsed realtime. */
+    public volatile long checkedAt = Long.MIN_VALUE / 2;
+
     /**
      * Removes this record when its app process dies. Held here, for as long as the record: recent
      * Android versions may hold a death recipient only weakly, and one that was collected would

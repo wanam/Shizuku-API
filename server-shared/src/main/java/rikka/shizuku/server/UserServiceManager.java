@@ -313,7 +313,7 @@ public abstract class UserServiceManager {
                     .redirectOutput(devNull)
                     .redirectError(devNull)
                     .start();
-            int pid = pidOf(process);
+            int pid = ProcessTree.pidOf(process);
             // Published under the lock the record is removed under: removed while the process
             // was starting, it never saw the process, which is ended here before it is given its
             // token, so the app's code is never loaded.
@@ -383,18 +383,6 @@ public abstract class UserServiceManager {
     public abstract ProcessBuilder newUserServiceProcess(
             UserServiceRecord record, String key, String packageName,
             String classname, String processNameSuffix, int callingUid, boolean use32Bits, boolean debug);
-
-    /** The pid of [process], or -1 when it can't be read. */
-    private static int pidOf(java.lang.Process process) {
-        try {
-            java.lang.reflect.Field field = process.getClass().getDeclaredField("pid");
-            field.setAccessible(true);
-            return field.getInt(process);
-        } catch (Throwable tr) {
-            LOGGER.w(tr, "pid of %s", process);
-            return -1;
-        }
-    }
 
     private void destroyOrphanBinder(IBinder binder, int pid) {
         // As for a record's service, without waiting on it: the caller is a binder thread, and
